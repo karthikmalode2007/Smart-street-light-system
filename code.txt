@@ -1,0 +1,88 @@
+import cv2
+import imutils
+import RPi.GPIO as GPIO
+import time
+
+#to capture the image
+def ImageProcess():
+    ImageProc=False
+    camera=cv2.VideoCapture(0)
+    return_value,image=camera.read()
+    cv2.imwrite('IMAGES1.jpeg',image)
+    del(camera)
+    count=0
+    hog = cv2.HOGDescriptor()
+    hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+   
+# Reading the Image
+    image = cv2.imread('/home/pi/IMAGES1.jpeg')
+   
+# Resizing the Image
+    image = imutils.resize(image,width=min(400,image.shape[1]))
+   
+# Detecting all the regions in the  
+# Image that has a pedestrians inside it
+    (regions, _) = hog.detectMultiScale(image,  
+                                    winStride=(4, 4),
+                                    padding=(4, 4),
+                                    scale=1.05)
+   
+# Drawing the regions in the Image
+    for (x, y, w, h) in regions:
+        cv2.rectangle(image, (x, y),  
+                  (x + w, y + h),  
+                  (0, 0, 255), 2)
+        count+=1
+#Showing the output Image
+    if(count>0):
+        print(count)
+        ImageProc=True
+    else:
+        print("no humans")
+        ImageProc=False
+    return ImageProc
+#cv2.imshow("Image", image)
+#cv2.waitKey(0)
+   
+#cv2.destroyAllWindows()
+
+#initializing the gpio pins
+
+led=12
+GPIO.setmode(GPIO.BOARD)
+GPIO.setup(led,GPIO.OUT)
+GPIO.setup(11,GPIO.IN,GPIO.PUD_UP)
+GPIO.setup(13,GPIO.IN,GPIO.PUD_UP)
+pwm_led=GPIO.PWM(led,50)
+pwm_led.start(90)
+
+#image processing starts here
+
+IP=False
+
+   
+#brightness variation is happening here
+
+try:
+    while 1:
+        if(GPIO.input(11) == False):
+            IP=ImageProcess()
+            if(GPIO.input(13)== True and IP== False):
+                duty_s=int(30)
+                pwm_led.ChangeDutyCycle(duty_s)
+            elif(GPIO.input(13)== False and IP== True):    
+                duty_s=int(99)
+                pwm_led.ChangeDutyCycle(duty_s)
+            elif(GPIO.input(13)== True and IP== True):    
+                duty_s=int(99)
+                pwm_led.ChangeDutyCycle(duty_s)
+            else:    
+                duty_s=int(99)
+                pwm_led.ChangeDutyCycle(duty_s)      
+        else:
+            duty_s=int(0)
+            pwm_led.ChangeDutyCycle(duty_s)
+        time.sleep(5)
+       
+except KeyboardInterrupt:
+    GPIO.cleanup()
